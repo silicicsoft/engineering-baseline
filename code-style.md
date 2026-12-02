@@ -52,7 +52,7 @@
 | C、C++、Objective-C | ESP-IDF Style Guide、Google C++ Style Guide | clang-format（随 Xcode） | 编译器告警 | 4 |
 | PowerShell | PoshCode Practice and Style | `Invoke-Formatter` | PSScriptAnalyzer | 4 |
 | SQL | — | — | — | 2 |
-| Dart | Effective Dart | `dart format` | `dart analyze`；Flutter 工程用 `flutter analyze` | 2 |
+| Dart | Effective Dart | `dart format` | `dart analyze --fatal-infos` | 2 |
 
 ### 2.2 Go
 
@@ -117,7 +117,7 @@
 ### 2.12 Dart
 
 - `dart format` 用默认行宽 80 与所固定 SDK 的格式风格，不另写 `formatter` 配置。
-- lint 规则集取 `analysis_options.yaml` 的配置，例如 flutter_lints。推荐规则集只以 info 级别报告，因此 Dart 的 info 也算失败，任何诊断都应清零：整个工程用 `flutter analyze`（或 `dart analyze --fatal-infos`），指定文件时用 `dart analyze --fatal-infos`。
+- lint 规则集取 `analysis_options.yaml` 的配置，例如 flutter_lints。推荐规则集只以 info 级别报告，因此 Dart 的 info 也算失败，任何诊断都应清零。整个工程与指定文件都用 `dart analyze --fatal-infos`；Flutter 工程也不用 `flutter analyze`，原因是它不报分析器插件（如 riverpod_lint）的诊断，整仓检查与提交前按文件检查的结果会不一致（2026-12-02）。
 - 在 `analysis_options.yaml` 新增排除目录或降低诊断级别时，应在该处注释理由。
 - 生成文件不应手改，应改声明后重新生成。
 - 统一入口的 `fix` 不应借 `dart fix` 改动 `pubspec.yaml`；依赖变更按正常需求单独处理。

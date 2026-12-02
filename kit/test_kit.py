@@ -183,7 +183,7 @@ class KitTest(unittest.TestCase):
         self.assertFalse((self.target / ".swift-format").exists())
         adoption = self.read("docs/standards/baseline_adoption.md")
         self.assertIn("`ruff.toml` 把 `target-version` 设为 `py39`", adoption)
-        self.assertIn("Dart 用 `flutter analyze`", adoption)
+        self.assertIn("Dart 用 `dart analyze --fatal-infos` 分析整个工程", adoption)
         self.assertNotIn("swift-format", adoption)
         editorconfig = self.read(".editorconfig")
         self.assertTrue(editorconfig.startswith(f"# {kit.GENERATED_HEADER}\n"))

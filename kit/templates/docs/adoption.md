@@ -31,7 +31,7 @@
 | 位置 | 范围 | 档位 |
 | --- | --- | --- |
 {{#if has_project_git}}| `project_git.sh push` 提交前 | 本次暂存的文件 | 格式与 lint{{#if has_dart}}；Dart 用 `dart analyze --fatal-infos` 分析这些文件{{/if}} |
-{{/if}}| 手动运行 `tool/code_style.sh check` | 全部第一方源码 | 格式与 lint{{#if has_dart}}；Dart 用 `flutter analyze` 分析整个工程{{/if}} |
+{{/if}}| 手动运行 `tool/code_style.sh check` | 全部第一方源码 | 格式与 lint{{#if has_dart}}；Dart 用 `dart analyze --fatal-infos` 分析整个工程{{/if}} |
 {{#if has_project_git}}
 门禁失败时 `project_git.sh push` 停止，不提交、不 push。
 {{/if}}

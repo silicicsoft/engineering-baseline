@@ -5,7 +5,6 @@ set -euo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 DART="$ROOT_DIR/{{flutter_sdk}}/bin/dart"
-FLUTTER="$ROOT_DIR/{{flutter_sdk}}/bin/flutter"
 FAILED=0
 REPORT_LIMIT=60
 
@@ -17,8 +16,8 @@ usage() {
   tool/code_style.sh format [<路径>...]  只运行格式化器，用于单独提交的整仓或整目录格式化
 
 路径相对工程根，可以是文件、目录或 Git pathspec。
-不给路径时处理全部第一方源码，Dart 的 lint 对整个工程运行 flutter analyze；
-给出路径时只处理这些文件，Dart 的 lint 改用 dart analyze。
+不给路径时处理全部第一方源码，给出路径时只处理这些文件。Dart 的 lint 两种情况都用
+dart analyze --fatal-infos：flutter analyze 不报分析器插件（如 riverpod_lint）的诊断。
 生成代码、子模块、build 产物与 .gitattributes 标为 linguist-generated／linguist-vendored 的文件不处理。
 EOF
 }
@@ -150,7 +149,7 @@ main() {
       if [[ "$scoped" -eq 1 ]]; then
         run_stage dart analyze "$DART" analyze --fatal-infos "${dart_files[@]}"
       else
-        run_stage dart analyze "$FLUTTER" analyze --no-pub
+        run_stage dart analyze "$DART" analyze --fatal-infos
       fi
     elif [[ "$action" == format ]]; then
       run_stage dart format "$DART" format --show=none "${dart_files[@]}"
