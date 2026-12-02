@@ -70,6 +70,8 @@
 | Shell | 内部脚本与库 snake_case，人工使用的 CLI kebab-case | 函数与局部变量 snake_case，环境变量与常量 UPPER_SNAKE_CASE；不覆盖系统变量 |
 | PowerShell | `Verb-Noun`，用 Approved Verb 与单数名词 | 参数与变量 PascalCase |
 | Dart | 文件、目录、library 与 pub package snake_case | 类型、扩展与 typedef PascalCase，成员、变量、常量与 enum 值 lowerCamelCase；私有以 `_` 开头 |
+| Objective-C | 主类型文件与类型同名；category 文件 `Type+Capability` | 公开类与协议用受控前缀加 PascalCase，方法、selector 与属性 lowerCamelCase；系统与 SDK 的 selector 原样 |
+| Ruby | 文件 snake_case | 类与模块 PascalCase，方法与变量 snake_case，常量 UPPER_SNAKE_CASE；`?`、`!` 后缀按真实语义 |
 
 Compose 的 `@Composable` 返回 `Unit` 时用 PascalCase 名词，返回值时用 lowerCamelCase；在内部 `remember` 并返回可变对象的工厂命名为 `rememberXxx`。Web 普通静态路由段用 kebab-case，路由参数名用 snake_case。
 
