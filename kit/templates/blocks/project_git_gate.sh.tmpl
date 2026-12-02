@@ -1,0 +1,26 @@
+# engineering-kit:begin（由工程基线套件生成，不在本仓手改）
+# 代码风格门禁：根仓提交前检查本次暂存的文件，不通过就停止，不进入提交与 push。
+# 规范见 {{code_style_link}}。
+check_staged_code_style() {
+  local repo_dir="$1"
+  local repo_name="$2"
+  local entry="$repo_dir/tool/code_style.sh"
+  local staged=()
+  local path=""
+
+  [[ "$repo_name" == "root" && -f "$entry" ]] || return 0
+  if [[ "$DRY_RUN" -eq 1 ]]; then
+    log "[$repo_name] dry-run 未暂存改动，跳过代码风格检查"
+    return 0
+  fi
+  while IFS= read -r -d '' path; do
+    staged+=("$path")
+  done < <(git -C "$repo_dir" diff --cached --name-only --diff-filter=ACMR -z)
+  [[ ${#staged[@]} -gt 0 ]] || return 0
+
+  log "[$repo_name] 检查本次提交文件的代码风格"
+  if ! bash "$entry" check -- "${staged[@]}"; then
+    die "[$repo_name] 本次提交的文件未通过代码风格检查：按上面的提示运行 tool/code_style.sh fix，改完后重新 push"
+  fi
+}
+# engineering-kit:end

@@ -1,0 +1,4 @@
+# engineering-kit:begin（由工程基线套件生成）
+# Claude Code 的个人设置，不入库（见 AGENTS 维护规范）
+.claude/settings.local.json
+# engineering-kit:end

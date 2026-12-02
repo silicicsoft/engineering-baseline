@@ -1,0 +1,8 @@
+
+# 以下由工程规范套件追加：Gradle 与 Interface Builder 文件按 Android Studio、Xcode 的默认缩进。
+[*.{gradle,storyboard,xib}]
+indent_size = 4
+
+# Xcode 生成并维护的工程与属性列表用 Tab。
+[*.{pbxproj,plist,entitlements}]
+indent_style = tab

@@ -1,0 +1,29 @@
+# 工程基线的唯一配置：由采用工程的统一入口同步到仓根，不在仓内修改。
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+[{*.go,go.mod,go.sum,Makefile,*.mk}]
+indent_style = tab
+indent_size = 4
+
+[*.{rs,swift,kt,kts,java,py,c,h,cc,cpp,cxx,hpp,hh,m,mm,ps1,psm1,psd1}]
+indent_size = 4
+
+# shfmt 读取下列键：2 空格缩进，case 分支缩进（Google Shell Style）。
+[*.{sh,bash}]
+indent_size = 2
+switch_case_indent = true
+
+[*.md]
+trim_trailing_whitespace = false
+
+# Windows PowerShell 5.1 按系统代码页读取不带 BOM 的脚本，含中文时会乱码。
+[*.{ps1,psm1}]
+charset = utf-8-bom

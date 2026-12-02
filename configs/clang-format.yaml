@@ -1,0 +1,26 @@
+# 工程基线的唯一配置：由采用工程的统一入口同步到仓根，不在仓内修改。
+# C 与 C++ 共用一份：以 Google 为基础，缩进、行宽、函数大括号与指针位置取 ESP-IDF 风格（第一方 C 以固件为主）。
+---
+Language: Cpp
+BasedOnStyle: Google
+IndentWidth: 4
+ColumnLimit: 120
+AccessModifierOffset: -2
+BreakBeforeBraces: Linux
+DerivePointerAlignment: false
+PointerAlignment: Right
+AllowShortFunctionsOnASingleLine: Empty
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+# 头文件顺序可能影响 C 的宏与类型可见性，不让格式化器重排。
+SortIncludes: Never
+---
+Language: ObjC
+BasedOnStyle: Google
+IndentWidth: 4
+ColumnLimit: 120
+ObjCBlockIndentWidth: 4
+DerivePointerAlignment: false
+PointerAlignment: Right
+SortIncludes: Never
+...

@@ -1,0 +1,4 @@
+# 工程基线的唯一配置：由采用工程的统一入口同步到仓根，不在仓内修改。
+# 跟随 source 的脚本，路径相对于被检查的脚本所在目录。
+external-sources=true
+source-path=SCRIPTDIR

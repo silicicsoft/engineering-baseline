@@ -1,0 +1,239 @@
+#!/usr/bin/env bash
+# 代码风格统一入口：检查或修复第一方源码的格式与 lint。由工程基线套件生成，不在本仓手改。
+# 规范见 {{code_style_link}}；兼容 macOS 自带的 Bash 3.2。
+set -euo pipefail
+
+ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+DART="$ROOT_DIR/{{flutter_sdk}}/bin/dart"
+FLUTTER="$ROOT_DIR/{{flutter_sdk}}/bin/flutter"
+FAILED=0
+REPORT_LIMIT=60
+
+usage() {
+  cat <<'EOF'
+用法：
+  tool/code_style.sh check [<路径>...]   检查格式与 lint
+  tool/code_style.sh fix [<路径>...]     格式化并应用可自动修复的 lint
+  tool/code_style.sh format [<路径>...]  只运行格式化器，用于单独提交的整仓或整目录格式化
+
+路径相对工程根，可以是文件、目录或 Git pathspec。
+不给路径时处理全部第一方源码，Dart 的 lint 对整个工程运行 flutter analyze；
+给出路径时只处理这些文件，Dart 的 lint 改用 dart analyze。
+生成代码、子模块、build 产物与 .gitattributes 标为 linguist-generated／linguist-vendored 的文件不处理。
+EOF
+}
+
+# 结果行：语言、阶段、状态；失败时把工具输出缩进附在下面，最多 REPORT_LIMIT 行。
+report() {
+  local language="$1" stage="$2" status="$3" detail="${4:-}"
+  printf '  %-10s %-16s %s\n' "$language" "$stage" "$status"
+  if [[ "$status" != ok && -n "$detail" ]]; then
+    # sed 读完全部输入再截取，避免 head 提前关闭管道在 pipefail 下以 SIGPIPE 中断脚本。
+    printf '%s\n' "$detail" | sed -n "1,${REPORT_LIMIT}s/^/    /p"
+    local total
+    total="$(printf '%s\n' "$detail" | wc -l | tr -d ' ')"
+    if [[ "$total" -gt "$REPORT_LIMIT" ]]; then
+      printf '    …… 另有 %s 行\n' "$((total - REPORT_LIMIT))"
+    fi
+  fi
+  case "$status" in
+    failed | missing*) FAILED=1 ;;
+  esac
+}
+
+# 运行一个检查命令：成功记 ok，失败记 failed 并附上输出。
+run_stage() {
+  local language="$1" stage="$2" output=""
+  shift 2
+  if output="$("$@" 2>&1)"; then
+    report "$language" "$stage" ok
+  else
+    report "$language" "$stage" failed "$output"
+  fi
+}
+
+require_tool() {
+  local language="$1" tool="$2" hint="$3"
+  if [[ -x "$tool" ]] || command -v "$tool" >/dev/null 2>&1; then
+    return 0
+  fi
+  report "$language" "$(basename "$tool")" "missing：$hint"
+  return 1
+}
+
+is_excluded() {
+  case "$1" in
+    build/* | */build/* | .dart_tool/* | */.dart_tool/* | ios/Pods/*) return 0 ;;
+    # 第三方与生成目录（基线代码风格规范 1.2），任一层级都跳过。
+    third_party/* | */third_party/* | third-party/* | */third-party/* | vendor/* | */vendor/*) return 0 ;;
+    node_modules/* | */node_modules/* | dependencies/* | */dependencies/*) return 0 ;;
+    external/* | */external/* | generated/* | */generated/*) return 0 ;;
+{{#if skip_case}}    {{skip_case}}) return 0 ;;
+{{/if}}    *.g.dart | *.freezed.dart | *.gr.dart | *.mocks.dart) return 0 ;;
+    # Gradle Wrapper 脚本由 gradle wrapper 生成，按原样保留。
+    gradlew | */gradlew | gradlew.bat | */gradlew.bat) return 0 ;;
+  esac
+  return 1
+}
+
+# 已跟踪与未被忽略的新文件；子模块只以 gitlink 出现，不是普通文件，自然跳过。
+collect_files() {
+  local path
+  git -C "$ROOT_DIR" ls-files --cached --others --exclude-standard -- "$@" |
+    while IFS= read -r path; do
+      [[ -f "$ROOT_DIR/$path" && ! -L "$ROOT_DIR/$path" ]] || continue
+      is_excluded "$path" && continue
+      printf '%s\n' "$path"
+    done |
+    git -C "$ROOT_DIR" check-attr --stdin linguist-generated linguist-vendored |
+    awk -F': ' '{ if ($3 == "set" || $3 == "true") skip[$1] = 1; seen[$1] = 1; order[NR] = $1 }
+      END { for (i = 1; i <= NR; i++) { p = order[i]; if (!(p in done) && !(p in skip)) { print p; done[p] = 1 } } }'
+}
+
+language_of() {
+  case "$1" in
+    *.dart) echo dart ;;
+    *.kt | *.kts) echo kotlin ;;
+    *.swift) echo swift ;;
+    *.py) echo python ;;
+    *.sh | *.bash) echo shell ;;
+    *.*) echo "" ;;
+    *)
+      if head -n 1 "$ROOT_DIR/$1" 2>/dev/null | grep -Eq '^#!.*[/ ](ba)?sh([[:space:]]|$)'; then
+        echo shell
+      else
+        echo ""
+      fi
+      ;;
+  esac
+}
+
+main() {
+  local action="${1:-}"
+  case "$action" in
+    check | fix | format) shift ;;
+    -h | --help)
+      usage
+      return 0
+      ;;
+    *)
+      usage >&2
+      return 2
+      ;;
+  esac
+  [[ "${1:-}" == "--" ]] && shift
+  local scoped=0
+  [[ $# -gt 0 ]] && scoped=1
+
+  local dart_files=() kotlin_files=() swift_files=() python_files=() shell_files=()
+  local path language
+  while IFS= read -r path; do
+    [[ -n "$path" ]] || continue
+    language="$(language_of "$path")"
+    case "$language" in
+      dart) dart_files+=("$path") ;;
+      kotlin) kotlin_files+=("$path") ;;
+      swift) swift_files+=("$path") ;;
+      python) python_files+=("$path") ;;
+      shell) shell_files+=("$path") ;;
+    esac
+  done < <(collect_files "$@")
+
+  cd "$ROOT_DIR"
+  printf 'code_style %s\n' "$action"
+  printf '  %-10s dart %s、kotlin %s、swift %s、python %s、shell %s\n' files \
+    "${#dart_files[@]}" "${#kotlin_files[@]}" "${#swift_files[@]}" "${#python_files[@]}" "${#shell_files[@]}"
+
+  if [[ ${#dart_files[@]} -gt 0 ]] && require_tool dart "$DART" "按 .fvmrc 安装 Flutter SDK（fvm install）"; then
+    if [[ "$action" == check ]]; then
+      run_stage dart format "$DART" format --output=none --set-exit-if-changed "${dart_files[@]}"
+      if [[ "$scoped" -eq 1 ]]; then
+        run_stage dart analyze "$DART" analyze --fatal-infos "${dart_files[@]}"
+      else
+        run_stage dart analyze "$FLUTTER" analyze --no-pub
+      fi
+    elif [[ "$action" == format ]]; then
+      run_stage dart format "$DART" format --show=none "${dart_files[@]}"
+    else
+      # dart fix 一次只接受一个路径：给出路径时逐个文件修复，不给路径时按源码所在的顶层目录修复。
+      local fix_targets=()
+      if [[ "$scoped" -eq 1 ]]; then
+        fix_targets=("${dart_files[@]}")
+      else
+        while IFS= read -r path; do
+          fix_targets+=("$path")
+        done < <(printf '%s\n' "${dart_files[@]}" | sed -E 's#^([^/]+)/.*#\1#' | sort -u)
+      fi
+      # dart fix 会顺带往 pubspec.yaml 补缺少的依赖声明；依赖变更不属于代码风格修复，修复后还原并提示。
+      local pubspec_backup
+      pubspec_backup="$(mktemp)"
+      cp pubspec.yaml "$pubspec_backup"
+      for path in "${fix_targets[@]}"; do
+        run_stage dart "fix $path" "$DART" fix --apply "$path"
+      done
+      if ! cmp -s pubspec.yaml "$pubspec_backup"; then
+        report dart pubspec "restored" "dart fix 想修改 pubspec.yaml（多为缺少的依赖声明），已还原；需要时手工处理：
+$(diff "$pubspec_backup" pubspec.yaml || true)"
+        cp "$pubspec_backup" pubspec.yaml
+      fi
+      rm -f "$pubspec_backup"
+      run_stage dart format "$DART" format --show=none "${dart_files[@]}"
+    fi
+  fi
+
+  if [[ ${#kotlin_files[@]} -gt 0 ]] && require_tool kotlin ktfmt "从 https://github.com/facebook/ktfmt/releases 下载原生二进制放进 PATH"; then
+    if [[ "$action" == check ]]; then
+      run_stage kotlin format ktfmt --kotlinlang-style --dry-run --set-exit-if-changed "${kotlin_files[@]}"
+    else
+      run_stage kotlin format ktfmt --kotlinlang-style "${kotlin_files[@]}"
+    fi
+  fi
+
+  if [[ ${#swift_files[@]} -gt 0 ]]; then
+    local swift_format=""
+    swift_format="$(xcrun --find swift-format 2>/dev/null || command -v swift-format || true)"
+    if [[ -z "$swift_format" ]]; then
+      report swift swift-format "missing：安装 Xcode 16 或更高版本（自带 swift-format）"
+    elif [[ "$action" == check ]]; then
+      run_stage swift format+lint "$swift_format" lint --strict --configuration .swift-format "${swift_files[@]}"
+    else
+      run_stage swift format "$swift_format" format --in-place --configuration .swift-format "${swift_files[@]}"
+    fi
+  fi
+
+  if [[ ${#python_files[@]} -gt 0 ]] && require_tool python ruff "brew install ruff"; then
+    if [[ "$action" == check ]]; then
+      run_stage python format ruff format --check --no-cache "${python_files[@]}"
+      run_stage python lint ruff check --no-cache "${python_files[@]}"
+    else
+      if [[ "$action" == fix ]]; then
+        run_stage python lint ruff check --fix --no-cache "${python_files[@]}"
+      fi
+      run_stage python format ruff format --no-cache "${python_files[@]}"
+    fi
+  fi
+
+  if [[ ${#shell_files[@]} -gt 0 ]] && require_tool shell shfmt "brew install shfmt"; then
+    if [[ "$action" == check ]]; then
+      run_stage shell format shfmt -d "${shell_files[@]}"
+    else
+      run_stage shell format shfmt -w "${shell_files[@]}"
+    fi
+  fi
+  if [[ ${#shell_files[@]} -gt 0 && "$action" == check ]] && require_tool shell shellcheck "brew install shellcheck"; then
+    run_stage shell lint shellcheck -S warning "${shell_files[@]}"
+  fi
+
+  printf 'summary\n'
+  if [[ "$FAILED" -eq 0 ]]; then
+    printf '  %-10s %s\n' status ok
+    return 0
+  fi
+  printf '  %-10s %s\n' status failed
+  if [[ "$action" == check ]]; then
+    printf '  %-10s %s\n' fix "tool/code_style.sh fix ${*:-}（格式化与可自动修复的 lint；其余按上面的输出逐条修改）"
+  fi
+  return 1
+}
+
+main "$@"

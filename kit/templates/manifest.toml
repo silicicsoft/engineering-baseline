@@ -1,0 +1,27 @@
+# 工程基线套件的参数。改动后在本工程根运行：
+#   python3 {{standards_dir}}/baseline/kit/kit.py apply --target .
+# 生成的文件不在本仓手改；参数说明见套件 README。
+version = 2
+product = "{{product}}"
+standards_dir = "{{standards_dir}}"
+# 本仓规范与文档的文件名：snake（baseline_adoption.md）或 kebab（baseline-adoption.md）；baseline/ 下的副本保持原名。
+doc_naming = "snake"
+# 有 Dart 时，dart 与 flutter 命令所在的 SDK 目录。
+flutter_sdk = ".fvm/flutter_sdk"
+# Python 脚本的最低运行版本（Ruff 的 target-version）。
+python_target = "py39"
+# 除 build/、.dart_tool/、ios/Pods/ 与子模块外，另外跳过的生成目录。
+skip = []
+# 可选：工程自己的文档管理约定，基线落地规范会链接它。
+doc_management = ""
+
+# 文档类型对应的目录（基线规范编写规范第 1 章），可用 decisions、guides、architecture、features、api、research、issues、records；没有的类型删掉对应行。
+[doc_types]
+decisions = "docs/decisions"
+features = "docs/features"
+issues = "docs/issues"
+
+# 基线 AGENTS 维护规范“内容归属”表里追加的本工程条目，可写多组；links 是 [[链接标题, 相对工程根的路径], …]，note 可选：
+# [[agents_ownership]]
+# content = "翻译、语言资源及界面验收"
+# links = [["语言与界面本地化", "docs/features/language_settings.md"]]

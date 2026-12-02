@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 工程基线的唯一配置：由采用工程的统一入口同步到仓根，不在仓内修改。Android Lint 按目录向上查找 lint.xml。 -->
+<lint>
+    <!-- 依赖、AGP 与 SDK 版本由工具链基线表统一升级，不按 lint 的逐项提示单独升级；这几项还依赖联网查询，结果随时间变化。 -->
+    <issue id="GradleDependency" severity="ignore" />
+    <issue id="NewerVersionAvailable" severity="ignore" />
+    <issue id="AndroidGradlePluginVersion" severity="ignore" />
+    <issue id="OldTargetApi" severity="ignore" />
+</lint>
