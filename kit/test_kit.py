@@ -93,6 +93,42 @@ commit_if_needed() {
 """
 
 
+README = """# Demo
+
+演示工程。
+
+## 版权
+
+版权所有 © 2026 Example Co. Ltd.。保留所有权利。
+
+本仓库为 Example Co. Ltd. 的专有资料，未经书面许可不得复制、分发或使用。
+"""
+README_EN = """# Demo
+
+A demo.
+
+## Copyright
+
+Copyright © 2026 Example Co. Ltd. All rights reserved.
+
+This repository is proprietary to Example Co. Ltd. No part of it may be copied, distributed, or used without prior written permission.
+"""
+STANDARD = """# 页面规范
+
+本规范规定页面的设计资源。
+
+本规范的用词按[规范编写规范](baseline/authoring.md#5-用词)理解。
+
+## 1 设计资源
+
+- 颜色应使用 sRGB。
+
+## 2 验证
+
+- 人工核对。
+"""
+
+
 def quiet(func, *args, **kwargs):
     with contextlib.redirect_stdout(io.StringIO()) as out:
         code = func(*args, **kwargs)
@@ -144,6 +180,16 @@ class KitTest(unittest.TestCase):
         self.commit()
         code, _ = quiet(kit.cmd_init, self.target, "Demo", "docs/standards")
         self.assertEqual(code, 0)
+        self.assertIn(
+            f'copyright_year = "{kit.datetime.date.today().year}"',
+            self.read(kit.MANIFEST),
+        )
+        self.set_readme(
+            'copyright_holder = "Example Co. Ltd."\ncopyright_year = "2026"'
+        )
+        self.write("README.md", README)
+        code, out = quiet(kit.cmd_apply, self.target, False)
+        self.assertEqual(code, 0, out)
 
     def tearDown(self) -> None:
         self.temp.cleanup()
@@ -163,6 +209,17 @@ class KitTest(unittest.TestCase):
 
     def read(self, path: str) -> str:
         return (self.target / path).read_text(encoding="utf-8")
+
+    def set_readme(self, fields: str) -> None:
+        """把参数清单的 [readme] 段换成给定的字段。"""
+        manifest = self.read(kit.MANIFEST)
+        head, _, rest = manifest.partition("[readme]\n")
+        tail = (
+            rest[rest.find("\n#", rest.find("feedback")) :]
+            if "feedback" in rest
+            else ""
+        )
+        self.write(kit.MANIFEST, f"{head}[readme]\n{fields}\n{tail}")
 
     def commit(self) -> None:
         self.git("add", "-A")
@@ -377,6 +434,95 @@ class KitTest(unittest.TestCase):
         self.assertIn("failed  没有 CLAUDE 系列文件", out)
         self.assertIn("failed  .claude/settings.local.json 未入库", out)
 
+    def test_readme_copyright_renders_into_adoption_and_is_checked(self) -> None:
+        adoption = self.read("docs/standards/baseline_adoption.md")
+        self.assertIn("权利人是 Example Co. Ltd.；本仓为专有资料", adoption)
+        self.assertIn("版权所有 © 2026 Example Co. Ltd.。保留所有权利。", adoption)
+        self.assertIn("README 不设“支持与反馈”节", adoption)
+        self.set_readme(
+            'copyright_holder = "Example Co. Ltd."\ncopyright_year = "2026"\n'
+            'translations = ["en"]\nfeedback = "https://example.com/issues"'
+        )
+        quiet(kit.cmd_apply, self.target, False)
+        adoption = self.read("docs/standards/baseline_adoption.md")
+        self.assertIn(
+            "Copyright © 2026 Example Co. Ltd. All rights reserved.", adoption
+        )
+        self.assertIn("proprietary to Example Co. Ltd. No part", adoption)
+        self.assertIn("入口是 https://example.com/issues", adoption)
+        code, out = quiet(kit.cmd_check, self.target, False)
+        self.assertEqual(code, 1)
+        self.assertIn("- 缺少 README.en.md", out)
+        self.write("README.en.md", README_EN)
+        code, out = quiet(kit.cmd_check, self.target, False)
+        self.assertEqual(code, 0, out)
+        self.write("README.md", README + "\n## 开发\n\n略\n")
+        code, out = quiet(kit.cmd_check, self.target, False)
+        self.assertIn("README.md：最后一节应是“## 版权”", out)
+        self.write("README.md", README.replace("保留所有权利", "保留权利"))
+        code, out = quiet(kit.cmd_check, self.target, False)
+        self.assertIn("README.md：版权节应逐字采用", out)
+
+    def test_license_and_missing_holder(self) -> None:
+        self.set_readme(
+            'copyright_holder = "Example LLC"\ncopyright_year = "2026–2028"\nlicense = "MIT"'
+        )
+        quiet(kit.cmd_apply, self.target, False)
+        self.assertIn(
+            "版权所有 © 2026–2028 Example LLC。以 [MIT 许可](LICENSE)发布。",
+            self.read("docs/standards/baseline_adoption.md"),
+        )
+        self.set_readme('copyright_holder = ""')
+        quiet(kit.cmd_apply, self.target, False)
+        self.assertIn(
+            "权利人尚未确定", self.read("docs/standards/baseline_adoption.md")
+        )
+        code, out = quiet(kit.cmd_check, self.target, False)
+        self.assertEqual(code, 1)
+        self.assertIn("没有填写 copyright_holder", out)
+
+    def test_invalid_readme_parameters_are_errors(self) -> None:
+        for fields, message in (
+            ('copyright_holder = "X"\ncopyright_year = ""', "copyright_year"),
+            ('translations = ["english"]', "BCP 47"),
+            ('translations = "en"', "应为列表"),
+            ('owner = "X"', "未知参数"),
+        ):
+            self.set_readme(fields)
+            with self.assertRaisesRegex(kit.KitError, message):
+                kit.Manifest.load(self.target)
+
+    def test_standards_skeleton_is_checked(self) -> None:
+        self.write(
+            "docs/standards/ui_conventions.md",
+            "# 页面\n\n## 设计资源\n\n- 颜色必须用 sRGB，“禁止”写在引号里不算。\n\n#### 细节\n",
+        )
+        code, out = quiet(kit.cmd_check, self.target, False)
+        self.assertEqual(code, 1)
+        for issue in (
+            "ui_conventions.md：文件名不应带类型后缀",
+            "ui_conventions.md：标题应写作“# <主题>规范”",
+            "ui_conventions.md：缺少用词说明",
+            "ui_conventions.md：第 3 行：章标题应写作“## 1 标题”",
+            "ui_conventions.md：第 5 行：用“应／不应”代替“必须”",
+            "ui_conventions.md：第 7 行：标题最多用到三级",
+            "ui_conventions.md：缺少“验证”章",
+            "ui_conventions.md：规范索引 docs/standards/README.md 没有列出",
+        ):
+            self.assertIn(issue, out)
+        self.assertNotIn("代替“禁止”", out)
+        (self.target / "docs/standards/ui_conventions.md").unlink()
+        self.write("docs/standards/ui.md", STANDARD)
+        self.write(
+            "docs/standards/ui/template.md", "# 模板\n"
+        )  # 与正文同名的资源目录不算规范
+        self.write(
+            "docs/standards/README.md",
+            "# 规范\n\n- [页面规范](ui.md)\n\n" + self.read("docs/standards/README.md"),
+        )
+        code, out = quiet(kit.cmd_check, self.target, False)
+        self.assertEqual(code, 0, out)
+
     @unittest.skipUnless(
         shutil.which("ruff") and shutil.which("shfmt"), "需要 ruff 与 shfmt"
     )
@@ -430,6 +576,18 @@ class BaselineTest(unittest.TestCase):
                 clashes.append(f"{seen[key]} ↔ {path.relative_to(BASELINE)}")
             seen[key] = str(path.relative_to(BASELINE))
         self.assertEqual(clashes, [])
+
+    def test_standards_follow_the_skeleton_the_kit_checks(self) -> None:
+        """套件替采用工程核对的规范骨架，基线自己的规范也应满足；规范编写规范本身就是用词的出处。"""
+        issues = [
+            f"{doc.name}：{issue}"
+            for doc in sorted(BASELINE.glob("*.md"))
+            if doc.name not in ("README.md", "AGENTS.md")
+            for issue in kit.skeleton_issues(
+                doc.read_text(encoding="utf-8"), terms=doc.name != "authoring.md"
+            )
+        ]
+        self.assertEqual(issues, [])
 
     def test_index_lists_every_standard(self) -> None:
         index = (BASELINE / "README.md").read_text(encoding="utf-8")

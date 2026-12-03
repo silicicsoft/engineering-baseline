@@ -41,7 +41,7 @@
 ### 3.1 规范
 
 - 文件名应是主题的名词短语，扩展名 `.md`，大小写格式按工程约定，缺省为 kebab-case，例如 `naming.md`、`object-storage.md`。
-- 文件名不应带类型后缀（如 `-standard`、`-guidelines`、`-policy`、`-spec`、`-golden-path`），也不应带公司或团队前缀，因为所在目录已经说明了这些信息。golden path 原指可以偏离的推荐路径，也不宜用来指代规范。
+- 文件名不应带类型后缀（如 `-standard`、`-guidelines`、`-policy`、`-spec`、`-golden-path`、`-conventions`），也不应带公司或团队前缀，因为所在目录已经说明了这些信息。golden path 原指可以偏离的推荐路径，也不宜用来指代规范。
 - 模板、示例图等附属资源放在与正文同名的目录中，例如 `<主题>.md` 的模板放在 `<主题>/`。
 - 标题应写作 `# <主题>规范`，主题与文件名对应。专有名词保留原文写法，例如 `# Server 规范`、`# AGENTS 维护规范`。同一目录内的标题不应重复。
 

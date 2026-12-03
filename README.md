@@ -33,7 +33,7 @@
    python3 docs/standards/baseline/kit/kit.py init --target . --product "<产品名>"
    ```
 
-3. 按工程实际补参数（文档目录、文件名风格、额外跳过的生成目录、AGENTS 内容归属），再生成一次：
+3. 按工程实际补参数（文档目录、文件名风格、额外跳过的生成目录、AGENTS 内容归属、README 的版权权利人与译文），再生成一次：
 
    ```bash
    python3 docs/standards/baseline/kit/kit.py apply --target .
@@ -46,7 +46,7 @@
    python3 docs/standards/baseline/kit/kit.py check --target . --run
    ```
 
-5. 删掉工程原有文档里与基线重复的内容，改为链接 `baseline/` 下的规范，然后提交。
+5. 删掉工程原有文档里与基线重复的内容，改为链接 `baseline/` 下的规范；本仓其余规范按规范编写规范改写，README 补上版权节，`check` 满分后提交。
 
 同事和构建机克隆时带上子模块：`git clone --recurse-submodules`，已有的检出运行 `git submodule update --init`。参数、生成内容与打分项见 [kit/README.md](kit/README.md)。
 
@@ -64,7 +64,7 @@ python3 docs/standards/baseline/kit/kit.py check --target . --run
 
 ## 落地约定
 
-基线只写各工程都成立的要求。下列事项因工程而异，由采用基线的工程在自己的规范中写明；基线正文用“工程约定的……”指代它们。用套件接入的工程，这些约定由套件生成为“基线落地规范”。
+基线只写各工程都成立的要求。下列事项因工程而异，由采用基线的工程在自己的规范中写明；基线正文用“工程约定的……”指代它们。用套件接入的工程，规范编写、代码风格、AGENTS 与 README 的约定由套件生成为“基线落地规范”；命名与终端输出有工程自有的写法或共享实现时，写在工程自己的规范里。
 
 | 基线 | 工程需写明 |
 | --- | --- |

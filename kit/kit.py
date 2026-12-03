@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import argparse
+import datetime
 import hashlib
 import json
 import os
@@ -73,6 +74,28 @@ DOC_TYPES = {
     "issues": "复盘：问题记录",
     "records": "留档",
 }
+# 参数清单 [readme] 的字段与类型：README 的译文与版权节（基线 README 写作规范 3.4 与第 5 章）。
+README_FIELDS = {
+    "copyright_holder": str,
+    "copyright_year": str,
+    "license": str,
+    "translations": list,
+    "feedback": str,
+}
+LOCALE = re.compile(r"^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|\d{3}))?$")
+YEAR = re.compile(r"^\d{4}(?:[–-]\d{4})?$")
+# 规范骨架（基线规范编写规范第 3 至 5 章）。
+FENCE_LINE = re.compile(r"^\s{0,3}(```|~~~)")
+HEADING_LINE = re.compile(r"^(#{1,6}) (.+?)\s*$")
+MODAL_SUBSTITUTE = re.compile(r"必须|务必|严禁|禁止|不得(?!不)")
+TYPE_SUFFIX = re.compile(
+    r"[-_](?:standards?|guidelines?|policy|spec|golden[-_]path|conventions?)\.md$"
+)
+DOC_NAMES = {
+    "snake": re.compile(r"^[a-z][a-z0-9]*(?:_[a-z0-9]+)*\.md$"),
+    "kebab": re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\.md$"),
+}
+TERMS_LINK = "authoring.md#5-用词"
 
 
 class KitError(Exception):
@@ -190,6 +213,7 @@ class Manifest:
     doc_types: dict[str, str] = field(default_factory=dict)
     doc_management: str = ""
     agents_ownership: list[dict[str, str]] = field(default_factory=list)
+    readme: dict = field(default_factory=dict)
 
     @classmethod
     def load(cls, target: Path) -> Manifest:
@@ -214,6 +238,30 @@ class Manifest:
         if unknown:
             raise KitError(
                 f"doc_types 只能用 {'、'.join(DOC_TYPES)}，不认识：{'、'.join(sorted(unknown))}"
+            )
+        readme = manifest.readme
+        unknown = set(readme) - set(README_FIELDS)
+        if unknown:
+            raise KitError(f"[readme] 有未知参数：{', '.join(sorted(unknown))}")
+        for key, kind in README_FIELDS.items():
+            if key in readme and not isinstance(readme[key], kind):
+                raise KitError(
+                    f"[readme] 的 {key} 应为{'字符串' if kind is str else '列表'}"
+                )
+        bad = [
+            str(locale)
+            for locale in readme.get("translations", [])
+            if not isinstance(locale, str) or not LOCALE.match(locale)
+        ]
+        if bad:
+            raise KitError(
+                f"[readme] 的 translations 写 BCP 47 locale（如 en、zh-TW），不认识：{'、'.join(bad)}"
+            )
+        if readme.get("copyright_holder") and not YEAR.match(
+            readme.get("copyright_year", "")
+        ):
+            raise KitError(
+                "[readme] 填了 copyright_holder 时，copyright_year 写首次发布的年份，如 2026 或 2026–2028"
             )
         return manifest
 
@@ -255,6 +303,57 @@ def config_copy(baseline: Path, name: str) -> str:
     if not lines[0].startswith("#"):
         raise KitError(f"{name} 首行应是说明注释")
     return f"# {GENERATED_HEADER}\n" + "".join(lines[1:])
+
+
+def copyright_section(readme: dict, locale: str) -> tuple[str, list[str]] | None:
+    """README 版权节的标题与正文各段；只有中文默认页与英文页有固定写法，其余译文返回 None。"""
+    holder = readme.get("copyright_holder", "")
+    year = readme.get("copyright_year", "")
+    license_id = readme.get("license", "")
+    if locale == "zh":
+        if license_id:
+            return "版权", [
+                f"版权所有 © {year} {holder}。以 [{license_id} 许可](LICENSE)发布。"
+            ]
+        return "版权", [
+            f"版权所有 © {year} {holder}。保留所有权利。",
+            f"本仓库为 {holder} 的专有资料，未经书面许可不得复制、分发或使用。",
+        ]
+    if locale == "en":
+        end = "" if holder.endswith(".") else "."
+        if license_id:
+            return "Copyright", [
+                f"Copyright © {year} {holder}{end} Released under the [{license_id} License](LICENSE)."
+            ]
+        return "Copyright", [
+            f"Copyright © {year} {holder}{end} All rights reserved.",
+            (
+                f"This repository is proprietary to {holder}{end} No part of it may be copied, "
+                "distributed, or used without prior written permission."
+            ),
+        ]
+    return None
+
+
+def readme_pages(readme: dict) -> list[tuple[str, str]]:
+    """默认页与各译文：(文件名, locale)；默认页是中文。"""
+    return [("README.md", "zh")] + [
+        (f"README.{locale}.md", locale) for locale in readme.get("translations", [])
+    ]
+
+
+def copyright_block(readme: dict) -> str:
+    pages = [
+        (name, section)
+        for name, locale in readme_pages(readme)
+        if (section := copyright_section(readme, locale))
+    ]
+    return "\n\n".join(
+        (f"<!-- {name} -->\n" if len(pages) > 1 else "")
+        + f"## {title}\n\n"
+        + "\n\n".join(lines)
+        for name, (title, lines) in pages
+    )
 
 
 def context_for(target: Path, m: Manifest) -> dict:
@@ -317,6 +416,22 @@ def context_for(target: Path, m: Manifest) -> dict:
         if m.doc_management
         else "",
         "ownership_rows": "\n".join(ownership),
+        "has_copyright": bool(m.readme.get("copyright_holder")),
+        "readme_holder": m.readme.get("copyright_holder", ""),
+        "readme_license": m.readme.get("license", ""),
+        "readme_feedback": m.readme.get("feedback", ""),
+        "has_translations": bool(m.readme.get("translations")),
+        "translation_files": "、".join(
+            f"`README.{locale}.md`" for locale in m.readme.get("translations", [])
+        ),
+        "other_translations": "、".join(
+            f"`README.{locale}.md`"
+            for locale in m.readme.get("translations", [])
+            if locale != "en"
+        ),
+        "copyright_block": copyright_block(m.readme)
+        if m.readme.get("copyright_holder")
+        else "",
         "skip_dirs": "、".join(f"`{s}`" for s in skip_dirs),
         "submodules": "、".join(f"`{s}`" for s in subs),
         "has_submodules": bool(subs),
@@ -530,6 +645,161 @@ def submodule_url(target: Path, path: str) -> str | None:
     return None
 
 
+# ---------------------------------------------------------------- 规范与 README 的核对
+
+
+def visible_lines(text: str):
+    """围栏代码块之外的行：(行号, 内容)。"""
+    fence = None
+    for number, line in enumerate(text.splitlines(), 1):
+        marker = FENCE_LINE.match(line)
+        if marker:
+            token = marker[1]
+            if fence is None:
+                fence = token
+            elif fence == token:
+                fence = None
+            continue
+        if fence is None:
+            yield number, line
+
+
+def skeleton_issues(text: str, terms: bool = True) -> list[str]:
+    """一篇规范的标题、用词说明、章节编号、替代用词与“验证”章（规范编写规范第 3.1、4、5 章）。"""
+    issues = []
+    first = next(
+        (
+            line
+            for line in text.splitlines()
+            if line.strip() and not line.lstrip().startswith("<!--")
+        ),
+        "",
+    )
+    if not (first.startswith("# ") and first.rstrip().endswith("规范")):
+        issues.append("标题应写作“# <主题>规范”")
+    if terms and TERMS_LINK not in text:
+        issues.append("缺少用词说明（链接规范编写规范第 5 章）")
+    chapters: list[list] = []  # [标题, 子节数]
+    for number, line in visible_lines(text):
+        heading = HEADING_LINE.match(line)
+        if heading:
+            level, title = len(heading[1]), heading[2]
+            if level == 2:
+                expected = len(chapters) + 1
+                if not re.match(rf"{expected} \S", title):
+                    issues.append(
+                        f"第 {number} 行：章标题应写作“## {expected} 标题”，实为“{line}”"
+                    )
+                chapters.append([title, 0])
+            elif level == 3:
+                chapter = len(chapters)
+                section = chapters[-1][1] + 1 if chapters else 1
+                if not chapters or not re.match(rf"{chapter}\.{section} \S", title):
+                    issues.append(
+                        f"第 {number} 行：节标题应写作“### {chapter}.{section} 标题”，实为“{line}”"
+                    )
+                if chapters:
+                    chapters[-1][1] += 1
+            elif level >= 4:
+                issues.append(f"第 {number} 行：标题最多用到三级")
+        scanned = re.sub(r"“[^”\n]*”|「[^」\n]*」", "", re.sub(r"`[^`\n]*`", "", line))
+        for word in MODAL_SUBSTITUTE.findall(scanned):
+            issues.append(f"第 {number} 行：用“应／不应”代替“{word}”")
+    for index, (title, sections) in enumerate(chapters, 1):
+        if sections == 1:
+            issues.append(f"第 {index} 章“{title}”只有一个子节，应取消该子节")
+    if not any("验证" in title for title, _ in chapters):
+        issues.append("缺少“验证”章")
+    return issues
+
+
+def standard_files(target: Path, m: Manifest) -> list[Path]:
+    """规范目录下本仓的规范：除索引、落地规范、基线与其他子模块、文档类型目录和与正文同名的资源目录。"""
+    std = target / m.standards_dir
+    if not std.is_dir():
+        return []
+    excluded = [std / "baseline", *(target / s for s in submodules(target))] + [
+        target / d
+        for d in m.doc_types.values()
+        if (target / d).resolve() != std.resolve()
+        and (target / d).resolve().is_relative_to(std.resolve())
+    ]
+    adoption = std / ADOPTION_FILES[m.doc_naming]
+    files = []
+    for path in sorted(std.rglob("*.md")):
+        if (
+            path.name == "README.md"
+            or path == adoption
+            or any(path.is_relative_to(e) for e in excluded)
+        ):
+            continue
+        parts = path.relative_to(std).parts
+        if any(
+            (std / Path(*parts[:i])).with_suffix(".md").is_file()
+            for i in range(1, len(parts))
+        ):
+            continue
+        files.append(path)
+    return files
+
+
+def standards_issues(target: Path, m: Manifest) -> list[str]:
+    std = target / m.standards_dir
+    index = std / "README.md"
+    listed = index.read_text(encoding="utf-8") if index.is_file() else ""
+    issues = []
+    for path in standard_files(target, m):
+        name = path.relative_to(target).as_posix()
+        if not DOC_NAMES[m.doc_naming].match(path.name):
+            rule = (
+                "小写英文单词与下划线"
+                if m.doc_naming == "snake"
+                else "小写英文单词与连字符"
+            )
+            issues.append(f"{name}：文件名应为{rule}")
+        if TYPE_SUFFIX.search(path.name):
+            issues.append(f"{name}：文件名不应带类型后缀")
+        issues += [
+            f"{name}：{issue}"
+            for issue in skeleton_issues(path.read_text(encoding="utf-8"))
+        ]
+        link = path.relative_to(std).as_posix()
+        if f"]({link})" not in listed and f"]({link}#" not in listed:
+            issues.append(f"{name}：规范索引 {m.standards_dir}/README.md 没有列出")
+    return issues
+
+
+def readme_issues(target: Path, m: Manifest) -> list[str]:
+    """README 与各译文的最后一节是版权节，写法与落地规范第 4 章一致。"""
+    readme = m.readme
+    if not readme.get("copyright_holder"):
+        return [f"{MANIFEST} 的 [readme] 没有填写 copyright_holder 与 copyright_year"]
+    issues = []
+    for name, locale in readme_pages(readme):
+        path = target / name
+        if not path.is_file():
+            issues.append(f"缺少 {name}")
+            continue
+        text = path.read_text(encoding="utf-8")
+        last = None
+        for number, line in visible_lines(text):
+            if line.startswith("## "):
+                last = (line[3:].strip(), number)
+        body = "\n".join(text.splitlines()[last[1] :]) if last else ""
+        expected = copyright_section(readme, locale)
+        if expected:
+            title, lines = expected
+            if not last or last[0] != title:
+                issues.append(f"{name}：最后一节应是“## {title}”")
+            elif any(line not in body for line in lines):
+                issues.append(f"{name}：版权节应逐字采用基线落地规范第 4 章的写法")
+        else:
+            mark = f"© {readme['copyright_year']} {readme['copyright_holder']}"
+            if mark not in body:
+                issues.append(f"{name}：最后一节应是版权节，写明“{mark}”")
+    return issues
+
+
 # ---------------------------------------------------------------- 命令
 
 
@@ -539,7 +809,14 @@ def cmd_init(target: Path, product: str, standards_dir: str) -> int:
     if path.exists():
         raise KitError(f"{path} 已存在，直接运行 apply")
     path.write_text(
-        template("manifest.toml", {"product": product, "standards_dir": standards_dir}),
+        template(
+            "manifest.toml",
+            {
+                "product": product,
+                "standards_dir": standards_dir,
+                "year": str(datetime.date.today().year),
+            },
+        ),
         encoding="utf-8",
     )
     print(f"已写出 {MANIFEST}，按需补充 doc_types、skip 等参数后再运行 apply")
@@ -606,7 +883,7 @@ def cmd_apply(target: Path, force: bool) -> int:
 def cmd_check(target: Path, run: bool) -> int:
     m = Manifest.load(target)
     locked = load_lock(target)
-    checks: list[tuple[str, bool, str]] = []
+    checks: list[tuple[str, bool, str | list[str]]] = []
     path = f"{m.standards_dir}/baseline"
     url = submodule_url(target, path)
     gitlink = git(target, "ls-files", "-s", "--", path, check=False).startswith(
@@ -682,6 +959,10 @@ def cmd_check(target: Path, run: bool) -> int:
         checks.append(
             ("每个 Skill 都有 .claude/skills 相对软链", not missing, "、".join(missing))
         )
+    issues = standards_issues(target, m)
+    checks.append(("规范目录下的规范符合规范编写规范", not issues, issues))
+    issues = readme_issues(target, m)
+    checks.append(("README 的版权节与落地规范一致", not issues, issues))
     ignore = target / ".git-blame-ignore-revs"
     if ignore.is_file():
         revs = [
@@ -717,6 +998,13 @@ def cmd_check(target: Path, run: bool) -> int:
     passed = sum(1 for _, ok, _ in checks if ok)
     print("engineering_kit check")
     for name, ok, detail in checks:
+        if isinstance(detail, list):
+            print(
+                f"  {'ok' if ok else 'failed':<7} {name}{f'：{len(detail)} 处' if detail else ''}"
+            )
+            for issue in detail:
+                print(f"          - {issue}")
+            continue
         print(
             f"  {'ok' if ok else 'failed':<7} {name}{'：' + detail if detail and not ok else ''}"
         )

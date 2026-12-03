@@ -17,13 +17,13 @@ python3 <规范目录>/baseline/kit/kit.py format-commit --target .             
 
 ## 参数清单
 
-工程根的 `engineering-kit.toml`，字段与缺省值见 [templates/manifest.toml](templates/manifest.toml)：产品名、规范目录、本仓文档的文件名风格（`snake` 或 `kebab`）、Flutter SDK 目录、Python 最低版本、额外跳过的生成目录、各类文档的目录、工程自己的文档管理约定、AGENTS 内容归属表追加的条目。语言（Dart、Kotlin、Swift、Python、Shell）与子模块自动探测，不写进清单。
+工程根的 `engineering-kit.toml`，字段与缺省值见 [templates/manifest.toml](templates/manifest.toml)：产品名、规范目录、本仓文档的文件名风格（`snake` 或 `kebab`）、Flutter SDK 目录、Python 最低版本、额外跳过的生成目录、各类文档的目录、工程自己的文档管理约定、AGENTS 内容归属表追加的条目，以及 `[readme]` 段的版权权利人、首次发布年份、许可、译文与反馈入口。语言（Dart、Kotlin、Swift、Python、Shell）与子模块自动探测，不写进清单。
 
 ## 生成内容
 
 | 内容 | 位置 | 条件 |
 | --- | --- | --- |
-| 基线落地规范：文档目录与文件名、代码风格的入口与门禁、AGENTS 内容归属 | 规范目录的 `baseline_adoption.md`（`kebab` 时为 `baseline-adoption.md`） | 总是；只写探测到的语言 |
+| 基线落地规范：文档目录与文件名、代码风格的入口与门禁、AGENTS 内容归属、README 的译文与版权节 | 规范目录的 `baseline_adoption.md`（`kebab` 时为 `baseline-adoption.md`） | 总是；只写探测到的语言 |
 | 统一入口 | `tool/code_style.sh` | 总是 |
 | 格式化与 lint 配置 | `.editorconfig`、`.swift-format`、`ruff.toml`、`.shellcheckrc` | 后三个按语言；取基线 `configs/` 换掉首行说明，`.editorconfig` 另追加 Gradle 与 Xcode 文件的缩进 |
 | “工程规范”托管段 | 根 `AGENTS.md` | 总是；没有 `AGENTS.md` 时新建 |
@@ -39,7 +39,7 @@ python3 <规范目录>/baseline/kit/kit.py format-commit --target .             
 
 ## 落地打分
 
-`check` 逐项核对并输出 `score 通过数/总数`：基线以子模块接入规范目录的 `baseline/`；每份托管内容与模板一致；没有 CLAUDE 系列文件；`AGENTS.md` 不超过 12 KiB 与 200 行；`.claude/settings.local.json` 未入库；每个 Skill 都有 `.claude/skills` 相对软链；`.git-blame-ignore-revs` 里的提交都存在；加 `--run` 时 `tool/code_style.sh check` 通过。
+`check` 逐项核对并输出 `score 通过数/总数`：基线以子模块接入规范目录的 `baseline/`；每份托管内容与模板一致；规范目录下本仓的规范（索引与落地规范除外）符合[规范编写规范](../authoring.md)的文件名、标题、章节编号、用词说明、替代用词与“验证”章，并列入规范索引；`README.md` 与各译文的最后一节是与落地规范一致的版权节；没有 CLAUDE 系列文件；`AGENTS.md` 不超过 12 KiB 与 200 行；`.claude/settings.local.json` 未入库；每个 Skill 都有 `.claude/skills` 相对软链；`.git-blame-ignore-revs` 里的提交都存在；加 `--run` 时 `tool/code_style.sh check` 通过。
 
 ## 维护
 

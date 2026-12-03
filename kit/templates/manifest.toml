@@ -4,13 +4,13 @@
 version = 2
 product = "{{product}}"
 standards_dir = "{{standards_dir}}"
-# 本仓规范与文档的文件名：snake（baseline_adoption.md）或 kebab（baseline-adoption.md）；baseline/ 下的副本保持原名。
+# 本仓规范与文档的文件名：snake（baseline_adoption.md）或 kebab（baseline-adoption.md）；baseline/ 子模块里的文件保持基线的 kebab-case。
 doc_naming = "snake"
 # 有 Dart 时，dart 与 flutter 命令所在的 SDK 目录。
 flutter_sdk = ".fvm/flutter_sdk"
 # Python 脚本的最低运行版本（Ruff 的 target-version）。
 python_target = "py39"
-# 除 build/、.dart_tool/、ios/Pods/ 与子模块外，另外跳过的生成目录。
+# 除 build/、.dart_tool/、ios/Pods/、子模块与基线代码风格规范 1.2 的目录外，另外跳过的生成目录。
 skip = []
 # 可选：工程自己的文档管理约定，基线落地规范会链接它。
 doc_management = ""
@@ -20,6 +20,19 @@ doc_management = ""
 decisions = "docs/decisions"
 features = "docs/features"
 issues = "docs/issues"
+
+# README 的译文与版权节（基线 README 写作规范 3.4 与第 5 章），生成为落地规范的“README”章，check 据此核对 README。
+[readme]
+# 权利人的法定名称，不翻译、不缩写；未填时 check 不通过。
+copyright_holder = ""
+# 首次发布的年份；持续开发的项目可写成区间，如 "2026–2028"。
+copyright_year = "{{year}}"
+# 许可的 SPDX 标识（如 "MIT"），仓根附带 LICENSE；空表示专有资料，不放 LICENSE。
+license = ""
+# 译文的 locale，如 ["en"] 对应 README.en.md；空表示只有中文默认页。
+translations = []
+# “支持与反馈”节的入口，如事项跟踪系统的地址；空表示 README 不设该节。
+feedback = ""
 
 # 基线 AGENTS 维护规范“内容归属”表里追加的本工程条目，可写多组；links 是 [[链接标题, 相对工程根的路径], …]，note 可选：
 # [[agents_ownership]]

@@ -5,6 +5,6 @@
 
 | 文档 | 内容与适用范围 |
 | --- | --- |
-| [基线落地规范]({{adoption_file}}) | 本仓的文档目录与文件名、代码风格的统一入口与门禁、AGENTS 的内容归属 |
+| [基线落地规范]({{adoption_file}}) | 本仓的文档目录与文件名、代码风格的统一入口与门禁、AGENTS 的内容归属、README 的译文与版权节 |
 {{baseline_rows}}
 <!-- engineering-kit:end -->
