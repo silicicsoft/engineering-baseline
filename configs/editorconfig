@@ -13,7 +13,7 @@ indent_size = 2
 indent_style = tab
 indent_size = 4
 
-[*.{rs,swift,kt,kts,java,py,c,h,cc,cpp,cxx,hpp,hh,m,mm,ps1,psm1,psd1}]
+[*.{rs,swift,kt,kts,java,py,c,h,cc,cpp,cxx,hpp,hh,m,mm,ps1,psm1,psd1,cs}]
 indent_size = 4
 
 # shfmt 读取下列键：2 空格缩进，case 分支缩进（Google Shell Style）。

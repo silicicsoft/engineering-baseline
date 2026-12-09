@@ -51,6 +51,7 @@
 | Shell | Google Shell Style Guide | shfmt | ShellCheck | 2 |
 | C、C++、Objective-C | ESP-IDF Style Guide、Google C++ Style Guide | clang-format（随 Xcode） | 编译器告警 | 4 |
 | PowerShell | PoshCode Practice and Style | `Invoke-Formatter` | PSScriptAnalyzer | 4 |
+| C# | .NET 编码约定、框架设计准则 | `dotnet format whitespace` | 构建期 .NET 分析器 | 4 |
 | SQL | — | — | — | 2 |
 | Dart | Effective Dart | `dart format` | `dart analyze --fatal-infos` | 2 |
 
@@ -122,6 +123,12 @@
 - 生成文件不应手改，应改声明后重新生成。
 - 统一入口的 `fix` 不应借 `dart fix` 改动 `pubspec.yaml`；依赖变更按正常需求单独处理。
 
+### 2.13 C#
+
+- 格式化用 .NET SDK 自带的 `dotnet format whitespace`：缩进与换行取 `.editorconfig`，其余取 SDK 默认（大括号独占一行）；不另用 CSharpier 一类的工具。`--folder` 模式不还原、不编译，可以只检查指定文件。
+- lint 由构建期的 .NET 分析器承担：`Directory.Build.props` 设 `AnalysisLevel` 为 `latest-recommended`，开启 `EnforceCodeStyleInBuild` 与 `TreatWarningsAsErrors`，构建应零告警。分析器需要编译，不进按文件的提交前检查。
+- 确需压制单条诊断时用 `[SuppressMessage]` 并写 `Justification`，不在配置里整条关闭。
+
 ## 3 门禁
 
 统一入口应接入下列位置，失败时退出非零，并停止后续的提交、推送或构建：
@@ -154,5 +161,6 @@
 - [Google Shell Style Guide](https://google.github.io/styleguide/shellguide.html)、[ShellCheck](https://www.shellcheck.net/)、[shfmt](https://github.com/mvdan/sh)
 - [ESP-IDF Style Guide](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/contribute/style-guide.html)、[Google C++ Style Guide](https://google.github.io/styleguide/cppguide.html)、[ClangFormat](https://clang.llvm.org/docs/ClangFormat.html)
 - [PoshCode Practice and Style](https://github.com/PoshCode/PowerShellPracticeAndStyle)、[PSScriptAnalyzer](https://learn.microsoft.com/en-us/powershell/utility-modules/psscriptanalyzer/overview)
+- [.NET 编码约定](https://learn.microsoft.com/en-us/dotnet/csharp/fundamentals/coding-style/coding-conventions)、[框架设计准则](https://learn.microsoft.com/en-us/dotnet/standard/design-guidelines/)、[dotnet format](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-format)、[.NET 代码分析](https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/overview)（2026-12-08 核对）
 - [Effective Dart](https://dart.dev/effective-dart)、[dart format](https://dart.dev/tools/dart-format)、[flutter_lints](https://pub.dev/packages/flutter_lints)、[Dart 分析器配置](https://dart.dev/tools/analysis)
 - [EditorConfig](https://editorconfig.org/)、[Linguist 覆盖属性](https://github.com/github-linguist/linguist/blob/main/docs/overrides.md)、[git blame --ignore-revs-file](https://git-scm.com/docs/git-blame#Documentation/git-blame.txt---ignore-revs-fileltfilegt)
